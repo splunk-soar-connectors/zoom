@@ -5,13 +5,27 @@ For more information about contributing to Splunk SOAR Apps please take a look a
 ## Dependabot pilot
 
 Dependabot opens weekly PRs for the runtime dependencies in `requirements.txt`.
-When the PR needs updates to its bundled dependencies or release notes, the **Dependabot package** workflow uploads a `zoom-dependency-files` patch for the maintainer to apply. Download and unpack it, then check out the PR
-branch and apply `zoom-dependency-files.patch` with `git apply --index`.
-Review the staged changes, commit them with `chore(deps): refresh bundled files [dependabot skip]`,
-and push to the PR branch.
-If Dependabot rebases and overwrites that commit, use the artifact from the latest run.
+The **Dependabot package** workflow prepares and tests the bundled changes. When
+the PR needs a packaging commit, the **Dependabot packaging commit** workflow
+commits the generated files to the PR branch. The first check reports that the
+commit is pending. CI runs again on the updated PR, including after a Dependabot
+rebase.
 
-After **Validate bundled dependencies** passes, merge the PR manually.
+Review the full diff and merge manually after **Validate bundled dependencies** passes.
 Preserve the `fix(deps):` commit from Dependabot or use that prefix in the squash
 commit title so semantic-release creates a connector patch release. Review major
 dependency upgrades for compatibility before merging.
+
+### Enable packaging commits
+
+Install a GitHub App on the Zoom repository with repository **Contents: Read and
+write** permission. In **Settings → Secrets and variables → Actions**, set the
+`DEPENDABOT_PACKAGING_APP_CLIENT_ID` variable to the App's client ID and store its
+private key in the `DEPENDABOT_PACKAGING_APP_PRIVATE_KEY` secret. The App commits
+to Dependabot PR branches using an installation token scoped to this repository.
+
+If the App is unavailable, download the `zoom-dependency-files-<attempt>` artifact
+from the latest run for the current PR head. Unpack it and apply
+`zoom-dependency-files.patch` with `git apply --index` on that branch. Review the
+staged files, then commit with `chore(deps): refresh bundled files [dependabot skip]`
+and push. The marker lets Dependabot regenerate the commit after a rebase.

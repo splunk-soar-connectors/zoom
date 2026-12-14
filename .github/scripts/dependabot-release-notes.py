@@ -1,5 +1,6 @@
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 
@@ -8,8 +9,8 @@ NOTES = Path("release_notes/unreleased.md")
 
 
 def main():
-    # The first parent of GitHub's PR merge commit is the current base branch.
-    base_requirements = subprocess.check_output(["git", "show", "HEAD^1:requirements.txt"], text=True)
+    base_commit = sys.argv[1]
+    base_requirements = subprocess.check_output(["git", "show", f"{base_commit}:requirements.txt"], text=True)
     base_lines = set(base_requirements.splitlines())
     notes = NOTES.read_text(encoding="utf-8").splitlines()
     additions = []
