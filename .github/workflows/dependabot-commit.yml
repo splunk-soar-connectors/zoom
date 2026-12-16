@@ -1,0 +1,48 @@
+name: Dependabot packaging commit
+
+on:
+  workflow_run:
+    workflows: [Dependabot package]
+    types: [completed]
+    branches: ['dependabot/pip/**']
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+jobs:
+  commit:
+    if: >-
+      vars.DEPENDABOT_PACKAGING_APP_CLIENT_ID != '' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # On workflow_run, github.sha points to the trusted default branch.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Validate the generated changes
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I .github/scripts/prepare-dependabot-commit.py
+
+      - uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        id: app-token
+        if: steps.prepare.outputs.ready == 'true'
+        with:
+          client-id: ${{ vars.DEPENDABOT_PACKAGING_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DEPENDABOT_PACKAGING_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Commit packaging files to the PR branch
+        if: steps.prepare.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: gh api graphql --input "$RUNNER_TEMP/dependabot-commit.json" --jq '.data.createCommitOnBranch.commit.oid'
