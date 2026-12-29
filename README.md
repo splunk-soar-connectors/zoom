@@ -1,7 +1,7 @@
 # Zoom
 
 Publisher: Splunk <br>
-Connector Version: 4.0.2 <br>
+Connector Version: 4.0.3 <br>
 Product Vendor: Zoom <br>
 Product Name: Zoom Meetings <br>
 Minimum Product Version: 8.6.0
