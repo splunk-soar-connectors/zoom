@@ -23,7 +23,9 @@ NOTES = Path("release_notes/unreleased.md")
 
 def main():
     base_commit = sys.argv[1]
-    base_requirements = subprocess.check_output(["git", "show", f"{base_commit}:requirements.txt"], text=True)
+    base_requirements = subprocess.check_output(
+        ["git", "show", f"{base_commit}:requirements.txt"], text=True
+    )
     base_lines = set(base_requirements.splitlines())
     notes = NOTES.read_text(encoding="utf-8").splitlines()
     additions = []

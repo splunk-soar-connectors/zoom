@@ -42,7 +42,10 @@ def main():
         check=True,
     )
     subprocess.run([python, "-m", "pip", "check"], check=True)
-    subprocess.run([python, "-I", "-c", "import jwt; from password_generator import PasswordGenerator"], check=True)
+    subprocess.run(
+        [python, "-I", "-c", "import jwt; from password_generator import PasswordGenerator"],
+        check=True,
+    )
 
 
 if __name__ == "__main__":

@@ -45,10 +45,16 @@ def generated_path(path):
 def read_patch(repository, artifact):
     if artifact["size_in_bytes"] > MAX_PATCH_BYTES:
         raise SystemExit("Generated artifact exceeds the patch size limit.")
-    archive = subprocess.check_output(["gh", "api", f"repos/{repository}/actions/artifacts/{int(artifact['id'])}/zip"])
+    archive = subprocess.check_output(
+        ["gh", "api", f"repos/{repository}/actions/artifacts/{int(artifact['id'])}/zip"]
+    )
     with ZipFile(io.BytesIO(archive)) as bundle:
         entries = bundle.infolist()
-        if len(entries) != 1 or entries[0].filename != PATCH_NAME or not 0 < entries[0].file_size <= MAX_PATCH_BYTES:
+        if (
+            len(entries) != 1
+            or entries[0].filename != PATCH_NAME
+            or not 0 < entries[0].file_size <= MAX_PATCH_BYTES
+        ):
             raise SystemExit("Expected one non-empty generated patch within the size limit.")
         return bundle.read(entries[0])
 
@@ -58,8 +64,12 @@ def file_changes(head, patch):
     with tempfile.TemporaryDirectory() as directory:
         env = os.environ | {"GIT_INDEX_FILE": str(Path(directory) / "index")}
         subprocess.run(["git", "read-tree", head], env=env, check=True)
-        subprocess.run(["git", "apply", "--cached", "--binary", "-"], env=env, input=patch, check=True)
-        diff = subprocess.check_output(["git", "diff", "--cached", "--raw", "--no-renames", "--no-abbrev", "-z", head], env=env)
+        subprocess.run(
+            ["git", "apply", "--cached", "--binary", "-"], env=env, input=patch, check=True
+        )
+        diff = subprocess.check_output(
+            ["git", "diff", "--cached", "--raw", "--no-renames", "--no-abbrev", "-z", head], env=env
+        )
 
     additions, deletions = [], []
     entries = diff.decode().split("\0")[:-1]
@@ -110,13 +120,26 @@ def main():
 
     # The run can finish while Dependabot is rebasing or a maintainer is editing the PR.
     owner = repository.split("/", 1)[0]
-    pulls = api(f"repos/{repository}/pulls", "-f", f"head={owner}:{branch}", "-f", "base=main", "-f", "state=open")
+    pulls = api(
+        f"repos/{repository}/pulls",
+        "-f",
+        f"head={owner}:{branch}",
+        "-f",
+        "base=main",
+        "-f",
+        "state=open",
+    )
     if len(pulls) != 1:
         print("The original PR head is no longer current.")
         return
     number = int(pulls[0]["number"])
     pr = api(f"repos/{repository}/pulls/{number}")
-    if pr["state"] != "open" or pr["head"]["sha"] != head or pr["head"]["ref"] != branch or pr["base"]["ref"] != "main":
+    if (
+        pr["state"] != "open"
+        or pr["head"]["sha"] != head
+        or pr["head"]["ref"] != branch
+        or pr["base"]["ref"] != "main"
+    ):
         print("The original PR head is no longer current.")
         return
     if pr["user"]["login"] != "dependabot[bot]" or pr["head"]["repo"]["full_name"] != repository:
@@ -124,7 +147,9 @@ def main():
 
     run_path = f"repos/{repository}/actions/runs/{int(run['id'])}"
     attempt = int(run["run_attempt"])
-    artifacts = api(f"{run_path}/artifacts", "-f", f"name=zoom-dependency-files-{attempt}")["artifacts"]
+    artifacts = api(f"{run_path}/artifacts", "-f", f"name=zoom-dependency-files-{attempt}")[
+        "artifacts"
+    ]
     if not artifacts:
         print("The validation run did not produce a packaging patch.")
         return
@@ -139,16 +164,26 @@ def main():
         or steps.get("Upload generated patch") != "success"
         or steps.get("Require generated files on the PR branch") != "failure"
     ):
-        raise SystemExit("The source run did not validate the patch and finish at the pending-commit check.")
+        raise SystemExit(
+            "The source run did not validate the patch and finish at the pending-commit check."
+        )
 
     pages = api(f"repos/{repository}/pulls/{number}/files?per_page=100", "--paginate", "--slurp")
     files = [file for page in pages for file in page]
-    paths = {path for file in files for path in (file["filename"], file.get("previous_filename", file["filename"]))}
+    paths = {
+        path
+        for file in files
+        for path in (file["filename"], file.get("previous_filename", file["filename"]))
+    }
     unrelated_paths = [path for path in paths - {"requirements.txt"} if not generated_path(path)]
     if len(files) != pr["changed_files"] or "requirements.txt" not in paths or unrelated_paths:
-        raise SystemExit("The PR must update requirements.txt and contain only dependency-related changes.")
+        raise SystemExit(
+            "The PR must update requirements.txt and contain only dependency-related changes."
+        )
 
-    subprocess.run(["git", "fetch", "--no-tags", "--depth=1", "origin", f"refs/pull/{number}/head"], check=True)
+    subprocess.run(
+        ["git", "fetch", "--no-tags", "--depth=1", "origin", f"refs/pull/{number}/head"], check=True
+    )
     if subprocess.check_output(["git", "rev-parse", "FETCH_HEAD"], text=True).strip() != head:
         print("The PR changed during validation. Its latest run will handle packaging.")
         return
@@ -165,7 +200,9 @@ def main():
             }
         },
     }
-    Path(os.environ["RUNNER_TEMP"], "dependabot-commit.json").write_text(json.dumps(request), encoding="utf-8")
+    Path(os.environ["RUNNER_TEMP"], "dependabot-commit.json").write_text(
+        json.dumps(request), encoding="utf-8"
+    )
     with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
         output.write("ready=true\n")
 

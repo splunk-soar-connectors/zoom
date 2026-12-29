@@ -50,7 +50,12 @@ class ZoomConnector(BaseConnector):
     def _encode_path_segment(value, parameter_name):
         value = str(value)
 
-        if not value or value == "." or ".." in value or any(character in value for character in ("/", "\\", "?", "#")):
+        if (
+            not value
+            or value == "."
+            or ".." in value
+            or any(character in value for character in ("/", "\\", "?", "#"))
+        ):
             raise ValueError(f"{parameter_name} contains invalid path characters")
 
         return quote(value, safe="")
@@ -78,8 +83,16 @@ class ZoomConnector(BaseConnector):
                 continue
 
             parsed = urlsplit(value)
-            query = urlencode([(key, query_value) for key, query_value in parse_qsl(parsed.query) if key.lower() != "pwd"])
-            safe_response[field_name] = urlunsplit((parsed.scheme, parsed.netloc, parsed.path, query, parsed.fragment))
+            query = urlencode(
+                [
+                    (key, query_value)
+                    for key, query_value in parse_qsl(parsed.query)
+                    if key.lower() != "pwd"
+                ]
+            )
+            safe_response[field_name] = urlunsplit(
+                (parsed.scheme, parsed.netloc, parsed.path, query, parsed.fragment)
+            )
 
         return safe_response
 
@@ -116,7 +129,9 @@ class ZoomConnector(BaseConnector):
         if response.status_code in (200, 204):
             return RetVal(phantom.APP_SUCCESS, {})
 
-        msg = f"Status code: {response.status_code}. Empty response and no information in the header"
+        msg = (
+            f"Status code: {response.status_code}. Empty response and no information in the header"
+        )
         return RetVal(action_result.set_status(phantom.APP_ERROR, msg), None)
 
     def _process_html_response(self, response, action_result):
@@ -147,14 +162,22 @@ class ZoomConnector(BaseConnector):
             resp_json = r.json()
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
-            return RetVal(action_result.set_status(phantom.APP_ERROR, f"Unable to parse JSON response. Error: {error_message}", None))
+            return RetVal(
+                action_result.set_status(
+                    phantom.APP_ERROR,
+                    f"Unable to parse JSON response. Error: {error_message}",
+                    None,
+                )
+            )
 
         # Please specify the status codes here
         if 200 <= r.status_code < 399:
             return RetVal(phantom.APP_SUCCESS, resp_json)
 
         # You should process the error returned in the json
-        message = "Error from server. Status Code: {} Data from server: {}".format(r.status_code, r.text.replace("{", "{{").replace("}", "}}"))
+        message = "Error from server. Status Code: {} Data from server: {}".format(
+            r.status_code, r.text.replace("{", "{{").replace("}", "}}")
+        )
 
         return RetVal(action_result.set_status(phantom.APP_ERROR, message), None)
 
@@ -213,8 +236,12 @@ class ZoomConnector(BaseConnector):
             r = request_func(url, timeout=DEFAULT_TIMEOUT, **kwargs)
             if r.status_code != HTTPStatus.NO_CONTENT:
                 resp_json = r.json()
-                if resp_json.get("code") == 124 and (resp_json.get("message", "") in INVALID_TOKEN_MSG_LIST):
-                    self.debug_print("Access token is invalid/ expired, try to generate new access token")
+                if resp_json.get("code") == 124 and (
+                    resp_json.get("message", "") in INVALID_TOKEN_MSG_LIST
+                ):
+                    self.debug_print(
+                        "Access token is invalid/ expired, try to generate new access token"
+                    )
                     ret_val = self._get_token(action_result)
                     if phantom.is_fail(ret_val):
                         # deleting existing token
@@ -257,18 +284,24 @@ class ZoomConnector(BaseConnector):
         except ValueError as e:
             return action_result.set_status(phantom.APP_ERROR, str(e))
 
-        ret_val, response = self._make_rest_call(f"/users/{user_id_path}/settings", action_result, params=None, headers=None)
+        ret_val, response = self._make_rest_call(
+            f"/users/{user_id_path}/settings", action_result, params=None, headers=None
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
         action_result.add_data(response)
-        return action_result.set_status(phantom.APP_SUCCESS, f"User settings for id {user_id} successfully retrieved")
+        return action_result.set_status(
+            phantom.APP_SUCCESS, f"User settings for id {user_id} successfully retrieved"
+        )
 
     def _handle_update_user_settings(self, param):
         self.save_progress(f"In action handler for: {self.get_action_identifier()}")
 
-        action_result = self.add_action_result(ActionResult(self._without_secret_parameters(param, "pmi_password")))
+        action_result = self.add_action_result(
+            ActionResult(self._without_secret_parameters(param, "pmi_password"))
+        )
 
         user_id = param["user_id"]
         try:
@@ -293,27 +326,46 @@ class ZoomConnector(BaseConnector):
             or is_req_password_inst_updated
             or is_req_password_pmi_updated
         ):
-            return action_result.set_status(phantom.APP_ERROR, "No settings were selected for update")
+            return action_result.set_status(
+                phantom.APP_ERROR, "No settings were selected for update"
+            )
 
         data = {}
 
-        if pmi_password or is_req_password_sched_updated or is_req_password_inst_updated or is_req_password_pmi_updated:
+        if (
+            pmi_password
+            or is_req_password_sched_updated
+            or is_req_password_inst_updated
+            or is_req_password_pmi_updated
+        ):
             data["schedule_meeting"] = {}
             if pmi_password:
                 data["schedule_meeting"]["pmi_password"] = pmi_password
             if is_req_password_sched_updated:
                 is_req_pass_true = req_password_sched == "True"  # pragma: allowlist secret
-                data["schedule_meeting"]["require_password_for_scheduling_new_meetings"] = is_req_pass_true
+                data["schedule_meeting"]["require_password_for_scheduling_new_meetings"] = (
+                    is_req_pass_true
+                )
             if is_req_password_inst_updated:
                 is_req_pass_inst_true = req_password_inst == "True"  # pragma: allowlist secret
-                data["schedule_meeting"]["require_password_for_instant_meetings"] = is_req_pass_inst_true
+                data["schedule_meeting"]["require_password_for_instant_meetings"] = (
+                    is_req_pass_inst_true
+                )
             if is_req_password_pmi_updated:
-                req_pass_pmi = "all" if req_password_pmi == "True" else "none"  # pragma: allowlist secret
+                req_pass_pmi = (
+                    "all" if req_password_pmi == "True" else "none"  # pragma: allowlist secret
+                )
                 data["schedule_meeting"]["require_password_for_pmi_meetings"] = req_pass_pmi
         if is_waiting_room_updated:
             data["in_meeting"] = {"waiting_room": waiting_room == "True"}
 
-        ret_val, _ = self._make_rest_call(f"/users/{user_id_path}/settings", action_result, json=data, headers=None, method="patch")
+        ret_val, _ = self._make_rest_call(
+            f"/users/{user_id_path}/settings",
+            action_result,
+            json=data,
+            headers=None,
+            method="patch",
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -321,9 +373,15 @@ class ZoomConnector(BaseConnector):
         action_result.update_summary(
             {
                 "waiting_room": ("Not Updated" if not is_waiting_room_updated else waiting_room),
-                "require_password_for_instant_meetings": ("Not Updated" if not is_req_password_inst_updated else req_password_inst),
-                "require_password_for_scheduling_new_meetings": ("Not Updated" if not is_req_password_sched_updated else req_password_sched),
-                "require_password_for_personal_meeting_instance": ("Not Updated" if not is_req_password_pmi_updated else req_password_pmi),
+                "require_password_for_instant_meetings": (
+                    "Not Updated" if not is_req_password_inst_updated else req_password_inst
+                ),
+                "require_password_for_scheduling_new_meetings": (
+                    "Not Updated" if not is_req_password_sched_updated else req_password_sched
+                ),
+                "require_password_for_personal_meeting_instance": (
+                    "Not Updated" if not is_req_password_pmi_updated else req_password_pmi
+                ),
             }
         )
 
@@ -340,7 +398,9 @@ class ZoomConnector(BaseConnector):
         except ValueError as e:
             return action_result.set_status(phantom.APP_ERROR, str(e))
 
-        ret_val, _ = self._make_rest_call(f"/meetings/{meeting_id_path}", action_result, headers=None, method="delete")
+        ret_val, _ = self._make_rest_call(
+            f"/meetings/{meeting_id_path}", action_result, headers=None, method="delete"
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -351,7 +411,9 @@ class ZoomConnector(BaseConnector):
             }
         )
 
-        return action_result.set_status(phantom.APP_SUCCESS, f"Meeting {meeting_id} successfully deleted")
+        return action_result.set_status(
+            phantom.APP_SUCCESS, f"Meeting {meeting_id} successfully deleted"
+        )
 
     def _get_password(self, password, pass_gen):
         if pass_gen:
@@ -364,7 +426,9 @@ class ZoomConnector(BaseConnector):
     def _handle_create_meeting(self, param):
         self.save_progress(f"In action handler for: {self.get_action_identifier()}")
 
-        action_result = self.add_action_result(ActionResult(self._without_secret_parameters(param, "password")))
+        action_result = self.add_action_result(
+            ActionResult(self._without_secret_parameters(param, "password"))
+        )
 
         user_id = param["user_id"]
         try:
@@ -400,21 +464,33 @@ class ZoomConnector(BaseConnector):
         if alternative_hosts:
             hosts = [elem.strip() for elem in alternative_hosts.split(",") if elem.strip()]
             if hosts:
-                data["settings"].update({"alternative_hosts": ";".join(hosts), "alternative_hosts_email_notification": True})
+                data["settings"].update(
+                    {
+                        "alternative_hosts": ";".join(hosts),
+                        "alternative_hosts_email_notification": True,
+                    }
+                )
 
         data["settings"]["continuous_meeting_chat"] = {"enable": continuous_meeting_chat}
 
         if auto_recording:
             if auto_recording.lower() not in ["cloud", "none", "native"]:
-                return action_result.set_status(phantom.APP_ERROR, "Please enter a valid value for auto_recording from [cloud, native, none]")
+                return action_result.set_status(
+                    phantom.APP_ERROR,
+                    "Please enter a valid value for auto_recording from [cloud, native, none]",
+                )
             data["settings"]["auto_recording"] = auto_recording.lower()
 
         if meeting_invitees:
             attendees = [elem.strip() for elem in meeting_invitees.split(",") if elem.strip()]
             if attendees:
-                data["settings"]["meeting_invitees"] = [{"email": attendee} for attendee in attendees]
+                data["settings"]["meeting_invitees"] = [
+                    {"email": attendee} for attendee in attendees
+                ]
 
-        ret_val, res = self._make_rest_call(f"/users/{user_id_path}/meetings", action_result, json=data, headers=None, method="post")
+        ret_val, res = self._make_rest_call(
+            f"/users/{user_id_path}/meetings", action_result, json=data, headers=None, method="post"
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -427,19 +503,29 @@ class ZoomConnector(BaseConnector):
                 "meeting_created": True,
                 "waiting_room": ("Not Added" if waiting_room == "None" else waiting_room),
                 "alternative_hosts": ("Not Added" if not alternative_hosts else alternative_hosts),
-                "continuous_meeting_chat": ("Not Added" if not continuous_meeting_chat else str(continuous_meeting_chat)),
-                "auto_recording": ("Not Added" if auto_recording and auto_recording.lower() == "none" else auto_recording),
+                "continuous_meeting_chat": (
+                    "Not Added" if not continuous_meeting_chat else str(continuous_meeting_chat)
+                ),
+                "auto_recording": (
+                    "Not Added"
+                    if auto_recording and auto_recording.lower() == "none"
+                    else auto_recording
+                ),
                 "meeting_invitees": ("Not Added" if not meeting_invitees else meeting_invitees),
                 "mute_upon_entry": ("Not Added" if not mute_upon_entry else mute_upon_entry),
             }
         )
 
-        return action_result.set_status(phantom.APP_SUCCESS, "Meeting {} successfully created".format(res["id"]))
+        return action_result.set_status(
+            phantom.APP_SUCCESS, "Meeting {} successfully created".format(res["id"])
+        )
 
     def _handle_update_meeting(self, param):
         self.save_progress(f"In action handler for: {self.get_action_identifier()}")
 
-        action_result = self.add_action_result(ActionResult(self._without_secret_parameters(param, "password")))
+        action_result = self.add_action_result(
+            ActionResult(self._without_secret_parameters(param, "password"))
+        )
 
         meeting_id = param["meeting_id"]
         try:
@@ -450,7 +536,9 @@ class ZoomConnector(BaseConnector):
         waiting_room = param.get("waiting_room")
 
         if not (password or waiting_room != "None"):
-            return action_result.set_status(phantom.APP_ERROR, "Either password or waiting room must be updated")
+            return action_result.set_status(
+                phantom.APP_ERROR, "Either password or waiting room must be updated"
+            )
 
         data = {}
 
@@ -459,14 +547,23 @@ class ZoomConnector(BaseConnector):
         if waiting_room != "None":
             data["settings"] = {"waiting_room": (waiting_room == "True")}
 
-        ret_val, _ = self._make_rest_call(f"/meetings/{meeting_id_path}", action_result, json=data, headers=None, method="patch")
+        ret_val, _ = self._make_rest_call(
+            f"/meetings/{meeting_id_path}", action_result, json=data, headers=None, method="patch"
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        action_result.update_summary({"meeting_updated": True, "waiting_room": ("Not Updated" if waiting_room == "None" else waiting_room)})
+        action_result.update_summary(
+            {
+                "meeting_updated": True,
+                "waiting_room": ("Not Updated" if waiting_room == "None" else waiting_room),
+            }
+        )
 
-        return action_result.set_status(phantom.APP_SUCCESS, f"Meeting {meeting_id} successfully updated")
+        return action_result.set_status(
+            phantom.APP_SUCCESS, f"Meeting {meeting_id} successfully updated"
+        )
 
     def _handle_get_meeting_invitation(self, param):
         self.save_progress(f"In action handler for: {self.get_action_identifier()}")
@@ -479,7 +576,9 @@ class ZoomConnector(BaseConnector):
         except ValueError as e:
             return action_result.set_status(phantom.APP_ERROR, str(e))
 
-        ret_val, response = self._make_rest_call(f"/meetings/{meeting_id_path}/invitation", action_result, params=None, headers=None)
+        ret_val, response = self._make_rest_call(
+            f"/meetings/{meeting_id_path}/invitation", action_result, params=None, headers=None
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -488,7 +587,9 @@ class ZoomConnector(BaseConnector):
 
         try:
             for kv_pair in (
-                UnicodeDammit(response.get("invitation", "")).unicode_markup.replace("Join Zoom Meeting\r\n", "invitation_link:").split("\r\n")
+                UnicodeDammit(response.get("invitation", ""))
+                .unicode_markup.replace("Join Zoom Meeting\r\n", "invitation_link:")
+                .split("\r\n")
             ):
                 if kv_pair:
                     parts = kv_pair.split(":")
@@ -507,7 +608,9 @@ class ZoomConnector(BaseConnector):
         response["parsed_fields"] = parsed_fields
 
         action_result.add_data(response)
-        return action_result.set_status(phantom.APP_SUCCESS, f"Meeting invitation for id {meeting_id} successfully retrieved")
+        return action_result.set_status(
+            phantom.APP_SUCCESS, f"Meeting invitation for id {meeting_id} successfully retrieved"
+        )
 
     def _handle_get_user(self, param):
         self.save_progress(f"In action handler for: {self.get_action_identifier()}")
@@ -520,13 +623,17 @@ class ZoomConnector(BaseConnector):
         except ValueError as e:
             return action_result.set_status(phantom.APP_ERROR, str(e))
 
-        ret_val, response = self._make_rest_call(f"/users/{user_id_path}", action_result, params=None, headers=None)
+        ret_val, response = self._make_rest_call(
+            f"/users/{user_id_path}", action_result, params=None, headers=None
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
         action_result.add_data(response)
-        return action_result.set_status(phantom.APP_SUCCESS, f"User information for id {user_id} successfully retrieved")
+        return action_result.set_status(
+            phantom.APP_SUCCESS, f"User information for id {user_id} successfully retrieved"
+        )
 
     def _handle_get_meeting(self, param):
         self.save_progress(f"In action handler for: {self.get_action_identifier()}")
@@ -539,18 +646,27 @@ class ZoomConnector(BaseConnector):
         except ValueError as e:
             return action_result.set_status(phantom.APP_ERROR, str(e))
 
-        ret_val, response = self._make_rest_call(f"/meetings/{meeting_id_path}", action_result, params=None, headers=None)
+        ret_val, response = self._make_rest_call(
+            f"/meetings/{meeting_id_path}", action_result, params=None, headers=None
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
         action_result.add_data(self._without_meeting_credentials(response))
-        return action_result.set_status(phantom.APP_SUCCESS, f"Meeting information for id {meeting_id} successfully retrieved")
+        return action_result.set_status(
+            phantom.APP_SUCCESS, f"Meeting information for id {meeting_id} successfully retrieved"
+        )
 
     def _get_token(self, action_result):
         params = {"grant_type": "account_credentials", "account_id": self._account_id}
         ret_val, response = self._make_rest_call(
-            GET_TOKEN_URL, action_result, method="post", new_token=True, auth=HTTPBasicAuth(self._client_id, self._client_secret), params=params
+            GET_TOKEN_URL,
+            action_result,
+            method="post",
+            new_token=True,
+            auth=HTTPBasicAuth(self._client_id, self._client_secret),
+            params=params,
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -622,7 +738,11 @@ class ZoomConnector(BaseConnector):
 
         if self.get_action_identifier() == TEST_CONNECTIVITY_IDENTIFIER or not self._token:
             self.debug_print("Try to generate new access token")
-            error_message = TEST_CONNECTIVITY_FAILED if self.get_action_identifier() == TEST_CONNECTIVITY_IDENTIFIER else "Unable to get token"
+            error_message = (
+                TEST_CONNECTIVITY_FAILED
+                if self.get_action_identifier() == TEST_CONNECTIVITY_IDENTIFIER
+                else "Unable to get token"
+            )
             ret_val = self._get_token(self)
             if phantom.is_fail(ret_val):
                 # deleting existing token
