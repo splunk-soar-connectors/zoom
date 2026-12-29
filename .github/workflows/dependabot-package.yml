@@ -64,17 +64,10 @@ jobs:
           git archive --format=tar.gz --prefix=zoom/ "$(git write-tree)" > "$RUNNER_TEMP/zoom.tgz"
           tar -xzf "$RUNNER_TEMP/zoom.tgz" -C "$RUNNER_TEMP"
 
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-        id: python39
-        with:
-          python-version: '3.9'
-
       - name: Install and smoke-test bundled wheels offline
         env:
-          PYTHON_39: ${{ steps.python39.outputs.python-path }}
           PYTHON_313: ${{ steps.python313.outputs.python-path }}
         run: |
-          "$PYTHON_39" .github/scripts/check-bundled-wheels.py "$RUNNER_TEMP/zoom" "$RUNNER_TEMP/venv39"
           "$PYTHON_313" .github/scripts/check-bundled-wheels.py "$RUNNER_TEMP/zoom" "$RUNNER_TEMP/venv313"
 
       - name: Create patch for generated files

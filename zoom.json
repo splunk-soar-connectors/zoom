@@ -7,7 +7,7 @@
     "logo": "logo_zoom.svg",
     "logo_dark": "logo_zoom_dark.svg",
     "product_name": "Zoom Meetings",
-    "python_version": "3.9, 3.13",
+    "python_version": "3.13",
     "product_version_regex": ".*",
     "publisher": "Splunk",
     "license": "Copyright (c) 2021-2026 Splunk Inc.",
@@ -2650,22 +2650,6 @@
             "versions": "EQ(*)"
         }
     ],
-    "pip39_dependencies": {
-        "wheel": [
-            {
-                "module": "pyjwt",
-                "input_file": "wheels/py3/pyjwt-2.13.0-py3-none-any.whl"
-            },
-            {
-                "module": "random_password_generator",
-                "input_file": "wheels/py3/random_password_generator-2.2.0-py3-none-any.whl"
-            },
-            {
-                "module": "typing_extensions",
-                "input_file": "wheels/py3/typing_extensions-4.16.0-py3-none-any.whl"
-            }
-        ]
-    },
     "pip313_dependencies": {
         "wheel": [
             {
