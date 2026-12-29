@@ -21,7 +21,6 @@ import tempfile
 from pathlib import Path
 from zipfile import ZipFile
 
-
 PATCH_NAME = "zoom-dependency-files.patch"
 MAX_PATCH_BYTES = 16 * 1024 * 1024
 TEXT_FILES = {"NOTICE", "release_notes/unreleased.md", "zoom.json"}

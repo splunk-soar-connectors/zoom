@@ -16,7 +16,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-
 PIN = re.compile(r"([a-zA-Z0-9][a-zA-Z0-9._-]*)==([a-zA-Z0-9][a-zA-Z0-9.!+_-]*)")
 NOTES = Path("release_notes/unreleased.md")
 
