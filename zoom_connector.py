@@ -28,7 +28,7 @@ from phantom.action_result import ActionResult
 from phantom.base_connector import BaseConnector
 from requests.auth import HTTPBasicAuth
 
-from zoom_consts import *
+import zoom_consts as consts
 
 
 class RetVal(tuple):
@@ -104,7 +104,7 @@ class ZoomConnector(BaseConnector):
         """
 
         error_code = None
-        error_msg = ERROR_MSG_UNAVAILABLE
+        error_msg = consts.ERROR_MSG_UNAVAILABLE
 
         self.error_print("Error occurred.", e)
 
@@ -185,7 +185,7 @@ class ZoomConnector(BaseConnector):
         # store the r_text in debug data, it will get dumped in the logs if the action fails
         if hasattr(action_result, "add_debug_data"):
             action_result.add_debug_data({"r_status_code": r.status_code})
-            if str(getattr(r, "url", "")).split("?", 1)[0].rstrip("/") != GET_TOKEN_URL:
+            if str(getattr(r, "url", "")).split("?", 1)[0].rstrip("/") != consts.GET_TOKEN_URL:
                 action_result.add_debug_data({"r_text": r.text})
                 action_result.add_debug_data({"r_headers": r.headers})
 
@@ -213,7 +213,7 @@ class ZoomConnector(BaseConnector):
         # **kwargs can be any additional parameters that requests.request accepts
 
         headers = {
-            "Authorization": BEARER_STRING.format(self._token),
+            "Authorization": consts.BEARER_STRING.format(self._token),
             "content-type": "application/json",
         }
 
@@ -233,11 +233,11 @@ class ZoomConnector(BaseConnector):
             return RetVal(action_result.set_status(phantom.APP_ERROR, msg), resp_json)
 
         try:
-            r = request_func(url, timeout=DEFAULT_TIMEOUT, **kwargs)
+            r = request_func(url, timeout=consts.DEFAULT_TIMEOUT, **kwargs)
             if r.status_code != HTTPStatus.NO_CONTENT:
                 resp_json = r.json()
                 if resp_json.get("code") == 124 and (
-                    resp_json.get("message", "") in INVALID_TOKEN_MSG_LIST
+                    resp_json.get("message", "") in consts.INVALID_TOKEN_MSG_LIST
                 ):
                     self.debug_print(
                         "Access token is invalid/ expired, try to generate new access token"
@@ -247,8 +247,8 @@ class ZoomConnector(BaseConnector):
                         # deleting existing token
                         self.remove_token()
                         return RetVal(action_result.get_status(), resp_json)
-                    kwargs["headers"]["Authorization"] = BEARER_STRING.format(self._token)
-                    r = request_func(url, timeout=DEFAULT_TIMEOUT, **kwargs)
+                    kwargs["headers"]["Authorization"] = consts.BEARER_STRING.format(self._token)
+                    r = request_func(url, timeout=consts.DEFAULT_TIMEOUT, **kwargs)
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
             message = f"Error connecting to server. {error_message}"
@@ -266,7 +266,7 @@ class ZoomConnector(BaseConnector):
 
         if phantom.is_fail(ret_val):
             self.remove_token()
-            self.save_progress(TEST_CONNECTIVITY_FAILED)
+            self.save_progress(consts.TEST_CONNECTIVITY_FAILED)
             return action_result.get_status()
 
         self.save_progress("Test Connectivity Passed")
@@ -661,7 +661,7 @@ class ZoomConnector(BaseConnector):
     def _get_token(self, action_result):
         params = {"grant_type": "account_credentials", "account_id": self._account_id}
         ret_val, response = self._make_rest_call(
-            GET_TOKEN_URL,
+            consts.GET_TOKEN_URL,
             action_result,
             method="post",
             new_token=True,
@@ -679,7 +679,7 @@ class ZoomConnector(BaseConnector):
         # Get the action that we are supposed to execute for this App Run
         action_id = self.get_action_identifier()
 
-        if action_id == TEST_CONNECTIVITY_IDENTIFIER:
+        if action_id == consts.TEST_CONNECTIVITY_IDENTIFIER:
             ret_val = self._handle_test_connectivity(param)
 
         elif action_id == "get_user":
@@ -736,11 +736,11 @@ class ZoomConnector(BaseConnector):
                 error_message = self._get_error_message_from_exception(e)
                 self.debug_print(f"Error occurred while encryption, Error: {error_message}")
 
-        if self.get_action_identifier() == TEST_CONNECTIVITY_IDENTIFIER or not self._token:
+        if self.get_action_identifier() == consts.TEST_CONNECTIVITY_IDENTIFIER or not self._token:
             self.debug_print("Try to generate new access token")
             error_message = (
-                TEST_CONNECTIVITY_FAILED
-                if self.get_action_identifier() == TEST_CONNECTIVITY_IDENTIFIER
+                consts.TEST_CONNECTIVITY_FAILED
+                if self.get_action_identifier() == consts.TEST_CONNECTIVITY_IDENTIFIER
                 else "Unable to get token"
             )
             ret_val = self._get_token(self)
@@ -794,7 +794,7 @@ if __name__ == "__main__":
             login_url = ZoomConnector._get_phantom_base_url() + "/login"
 
             print("Accessing the Login page")
-            r = requests.get(login_url, timeout=DEFAULT_TIMEOUT)
+            r = requests.get(login_url, timeout=consts.DEFAULT_TIMEOUT)
             csrftoken = r.cookies["csrftoken"]
 
             data = dict()
@@ -807,7 +807,9 @@ if __name__ == "__main__":
             headers["Referer"] = login_url
 
             print("Logging into Platform to get the session id")
-            r2 = requests.post(login_url, timeout=DEFAULT_TIMEOUT, data=data, headers=headers)
+            r2 = requests.post(
+                login_url, timeout=consts.DEFAULT_TIMEOUT, data=data, headers=headers
+            )
             session_id = r2.cookies["sessionid"]
         except Exception as e:
             print("Unable to get session id from the platform. Error: " + str(e))
