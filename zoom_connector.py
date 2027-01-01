@@ -1,4 +1,4 @@
-# File: zoom_connector.py
+# This source file is zoom_connector.py.
 #
 # Copyright (c) 2021-2026 Splunk Inc.
 #
